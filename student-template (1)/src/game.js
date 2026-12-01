@@ -345,6 +345,8 @@ class Game {
   resetArena() {
     vec3.copy(this.player.model.position, this.playerStartPosition);
     mat4.copy(this.player.model.rotation, this.playerStartRotation);
+    vec3.copy(this.playerBike.model.position, this.playerBikeStartPosition); 
+    mat4.copy(this.playerBike.model.rotation, this.playerBikeStartRotation); 
     vec3.copy(this.enemy.model.position, this.enemyStartPosition);
     mat4.copy(this.enemy.model.rotation, this.enemyStartRotation);
 
@@ -596,6 +598,7 @@ class Game {
   async onStart() {
     this.player = getObject(this.state, "Player"); //You
     this.enemy = getObject(this.state, "Enemy");  //Your Worst Enemy
+    this.playerBike = getObject(this.state, "playerbike")
 
     //THE WALLS you are contained in (Arena)
     this.walls = [
@@ -608,6 +611,8 @@ class Game {
     //Save the starting positions and rotations so the arena can be reset
     this.playerStartPosition = vec3.clone(this.player.model.position);
     this.playerStartRotation = mat4.clone(this.player.model.rotation);
+    this.playerBikeStartPosition = vec3.clone(this.playerBike.model.position); 
+    this.playerBikeStartRotation = mat4.clone(this.playerBike.model.rotation); 
     this.enemyStartPosition = vec3.clone(this.enemy.model.position);
     this.enemyStartRotation = mat4.clone(this.enemy.model.rotation);
 
@@ -783,6 +788,7 @@ onUpdate(deltaTime) {
   switch (this.dir) {
     case 1:
       player.translate(vec3.fromValues(0.0, this.currentSpeed * deltaTime, 0.0));
+      playerBike.translate(vec3.fromValues(0.0, this.currentSpeed * deltaTime, 0.0));
 
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.25,player.model.position[1] - 0.2,player.model.position[2] + 0.5);
@@ -793,6 +799,7 @@ onUpdate(deltaTime) {
 
     case 2:
       player.translate(vec3.fromValues(-this.currentSpeed * deltaTime, 0.0, 0.0));
+      playerBike.translate(vec3.fromValues(-this.currentSpeed * deltaTime, 0.0, 0.0));
 
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.7, player.model.position[1] + 0.25,player.model.position[2] + 0.5);
@@ -803,6 +810,7 @@ onUpdate(deltaTime) {
 
     case 3:
       player.translate(vec3.fromValues(0.0, -this.currentSpeed * deltaTime, 0.0));
+      playerBike.translate(vec3.fromValues(0.0, -this.currentSpeed * deltaTime, 0.0));
 
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.25,player.model.position[1] + 0.7,player.model.position[2] + 0.5);
@@ -813,6 +821,7 @@ onUpdate(deltaTime) {
 
     case 4:
       player.translate(vec3.fromValues(this.currentSpeed * deltaTime, 0.0, 0.0));
+      playerBike.translate(vec3.fromValues(this.currentSpeed * deltaTime, 0.0, 0.0));
 
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] - 0.2,player.model.position[1] + 0.25,player.model.position[2] + 0.5);
