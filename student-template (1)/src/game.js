@@ -362,6 +362,8 @@ class Game {
     this.dir = direction;
     mat4.identity(this.player.model.rotation);
     this.player.rotate('z', angle);
+    let playerBike = getObject(this.state, "playerbike")
+    playerBike.rotate('y', angle); 
   }
 
 
@@ -575,12 +577,12 @@ class Game {
   // Runs once every frame non stop after the scene loads
 onUpdate(deltaTime) {
   let player = getObject(this.state, "Player");
-
+  let playerBike = getObject(this.state, "playerbike")
   //Move the player continuously in the selected direction
   switch (this.dir) {
     case 1:
       player.translate(vec3.fromValues(0.0, 1.0 * deltaTime, 0.0));
-
+      playerBike.translate(vec3.fromValues(0.0, 1.0 * deltaTime, 0.0)); 
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.25,player.model.position[1] - 0.2,player.model.position[2] + 0.5);
         this.state.camera.front = vec3.fromValues(0, 1, 0);
@@ -590,7 +592,7 @@ onUpdate(deltaTime) {
 
     case 2:
       player.translate(vec3.fromValues(-1.0 * deltaTime, 0.0, 0.0));
-
+      playerBike.translate(vec3.fromValues(-1.0 * deltaTime, 0.0, 0.0));
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.7, player.model.position[1] + 0.25,player.model.position[2] + 0.5);
         this.state.camera.front = vec3.fromValues(-1, 0, 0);
@@ -600,7 +602,7 @@ onUpdate(deltaTime) {
 
     case 3:
       player.translate(vec3.fromValues(0.0, -1.0 * deltaTime, 0.0));
-
+      playerBike.translate(vec3.fromValues(0.0, -1.0 * deltaTime, 0.0));
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.25,player.model.position[1] + 0.7,player.model.position[2] + 0.5);
         this.state.camera.front = vec3.fromValues(0, -1, 0);
@@ -610,7 +612,7 @@ onUpdate(deltaTime) {
 
     case 4:
       player.translate(vec3.fromValues(1.0 * deltaTime, 0.0, 0.0));
-
+      playerBike.translate(vec3.fromValues(1.0 * deltaTime, 0.0, 0.0));
       if (this.camMode == -1) {
         this.state.camera.position = vec3.fromValues(player.model.position[0] - 0.2,player.model.position[1] + 0.25,player.model.position[2] + 0.5);
         this.state.camera.front = vec3.fromValues(1, 0, 0);
@@ -621,6 +623,7 @@ onUpdate(deltaTime) {
     default:
       break;
   }
+  //playerBike.model.position = vec3.fromValues(player.model.position.x, player.model.position.y, playerBike.model.position.z);
 
   //Extend the player and enemy's single trail meshes as they move
   this.updateTrail(player, this.playerTrail, this.playerTrailPosition);

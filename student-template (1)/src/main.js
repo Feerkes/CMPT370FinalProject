@@ -319,7 +319,7 @@ function drawScene(gl, deltaTime, state) {
   sorted.map((object) => {
     gl.useProgram(object.programInfo.program);
     {
-
+      if (object.material.shaderType === 4){return;}
       //If transparency is below 1.0 (or turned on), apply depthMask
       if (object.material.alpha < 1.0){
         gl.depthMask(false);
