@@ -384,8 +384,11 @@ class Game {
     this.dir = direction;
     mat4.identity(this.player.model.rotation);
     this.player.rotate('z', angle);
-    let playerBike = getObject(this.state, "playerbike")
-    playerBike.rotate('y', angle); 
+    mat4.identity(this.playerBike.model.rotation);
+    this.playerBike.rotate('x', -1.5708); 
+    this.playerBike.rotate('z', 3.1416);
+    this.playerBike.rotate('y', angle);
+    
   }
 
   //ENEMY AI SECTION -----------------------------------------------------
@@ -599,6 +602,9 @@ class Game {
     this.player = getObject(this.state, "Player"); //You
     this.enemy = getObject(this.state, "Enemy");  //Your Worst Enemy
     this.playerBike = getObject(this.state, "playerbike")
+    mat4.identity(this.playerBike.model.rotation);
+    this.playerBike.rotate('x', -1.5708); 
+    this.playerBike.rotate('z', 3.1416);
 
     //THE WALLS you are contained in (Arena)
     this.walls = [
