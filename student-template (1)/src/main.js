@@ -303,16 +303,32 @@ function drawScene(gl, deltaTime, state) {
 
   //Above here ------------------------------------------------------------
 
-  // sort objects by nearness to camera
-  let sorted = [...state.objects].sort((a, b) => {
+  const canvasWidth = gl.drawingBufferWidth;
+  const canvasHeight = gl.drawingBufferHeight;
+  const splitScreen = game && game.camMode === -1 && !game.enemyIsAI;
+  const leftWidth = Math.floor(canvasWidth / 2);
+  const views = splitScreen
+    ? [
+      {camera: state.camera, x: 0, width: leftWidth},
+      {camera: game.secondCamera, x: leftWidth, width: canvasWidth - leftWidth}
+    ]
+    : [{camera: state.camera, x: 0, width: canvasWidth}];
+
+  //Render once for a normal camera or once in each half for split-screen
+  views.forEach((view) => {
+    gl.viewport(view.x, 0, view.width, canvasHeight);
+    const activeCamera = view.camera;
+
+    // sort objects by nearness to the active camera
+    let sorted = [...state.objects].sort((a, b) => {
     let aCentroidFour = vec4.fromValues(a.centroid[0], a.centroid[1], a.centroid[2], 1.0);
     vec4.transformMat4(aCentroidFour, aCentroidFour, a.modelMatrix);
 
     let bCentroidFour = vec4.fromValues(b.centroid[0], b.centroid[1], b.centroid[2], 1.0);
     vec4.transformMat4(bCentroidFour, bCentroidFour, b.modelMatrix);
 
-    const aDistance = vec3.distance(state.camera.position, vec3.fromValues(aCentroidFour[0], aCentroidFour[1], aCentroidFour[2]));
-    const bDistance = vec3.distance(state.camera.position, vec3.fromValues(bCentroidFour[0], bCentroidFour[1], bCentroidFour[2]));
+    const aDistance = vec3.distance(activeCamera.position, vec3.fromValues(aCentroidFour[0], aCentroidFour[1], aCentroidFour[2]));
+    const bDistance = vec3.distance(activeCamera.position, vec3.fromValues(bCentroidFour[0], bCentroidFour[1], bCentroidFour[2]));
 
     //Draw far objects first, while keeping equal-distance objects in a stable order
     return bDistance - aDistance;
@@ -344,7 +360,7 @@ function drawScene(gl, deltaTime, state) {
       // Projection Matrix ....
       let projectionMatrix = mat4.create();
       let fovy = 90.0 * Math.PI / 180.0; // Vertical field of view in radians
-      let aspect = state.canvas.clientWidth / state.canvas.clientHeight; // Aspect ratio of the canvas
+      let aspect = view.width / canvasHeight; // Aspect ratio of this full or split-screen view
       let near = 0.1; // Near clipping plane
       let far = 1000000.0; // Far clipping plane
 
@@ -355,15 +371,15 @@ function drawScene(gl, deltaTime, state) {
       // View Matrix & Camera ....
       let viewMatrix = mat4.create();
       let camFront = vec3.fromValues(0, 0, 0);
-      vec3.add(camFront, state.camera.position, state.camera.front);
+      vec3.add(camFront, activeCamera.position, activeCamera.front);
       mat4.lookAt(
         viewMatrix,
-        state.camera.position,
+        activeCamera.position,
         camFront,
-        state.camera.up,
+        activeCamera.up,
       );
       gl.uniformMatrix4fv(object.programInfo.uniformLocations.view, false, viewMatrix);
-      gl.uniform3fv(object.programInfo.uniformLocations.cameraPosition, state.camera.position);
+      gl.uniform3fv(object.programInfo.uniformLocations.cameraPosition, activeCamera.position);
       state.viewMatrix = viewMatrix;
 
       // Model Matrix ....
@@ -456,5 +472,9 @@ function drawScene(gl, deltaTime, state) {
         }
       }
     }
+    });
   });
+
+  //Restore the full canvas viewport for the next frame
+  gl.viewport(0, 0, canvasWidth, canvasHeight);
 }

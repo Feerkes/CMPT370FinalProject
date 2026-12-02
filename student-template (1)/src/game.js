@@ -27,8 +27,16 @@ class Game {
     this.maxSpeed = 5.0;
 
     //Basic enemy movement and obstacle avoidance
+    this.enemyIsAI = true;
     this.enemyDir = 1;
     this.enemyLookAhead = 0.45;
+
+    //The second camera follows the red bike in two-player split-screen mode
+    this.secondCamera = {
+      position: vec3.fromValues(0, 0, 6),
+      front: vec3.fromValues(0, 0, -1),
+      up: vec3.fromValues(0, 1, 0)
+    };
 
   }
 
@@ -410,10 +418,17 @@ class Game {
     });
   }
 
-  //Display the current player and AI scores
+  //Display the current scores
   updateScoreCounter() {
     document.getElementById("playerScore").textContent = this.playerScore;
     document.getElementById("enemyScore").textContent = this.enemyScore;
+  }
+
+  //Update the button that switches the red bike between AI and Player 2
+  updateOpponentModeButton() {
+    const modeButton = document.getElementById("opponentModeButton");
+    modeButton.textContent = this.enemyIsAI ? "MODE: AI" : "MODE: 2 PLAYERS";
+    modeButton.setAttribute("aria-pressed", String(!this.enemyIsAI));
   }
 
   //Use the full-arena camera while the game is paused
@@ -457,6 +472,7 @@ class Game {
     this.gameOver = false;
     document.getElementById("winnerMessage").style.display = "none";
     document.getElementById("restartButton").style.display = "none";
+    document.getElementById("opponentModeButton").style.display = "none";
     this.updateScoreCounter();
     this.resetArena();
     this.startCountdown();
@@ -474,11 +490,18 @@ class Game {
     this.showTopDownCamera();
 
     const winnerMessage = document.getElementById("winnerMessage");
-    winnerMessage.textContent = winner === "player" ? "PLAYER WINS!" : "AI WINS!";
+    if (winner === "player") {
+      winnerMessage.textContent = this.enemyIsAI ? "PLAYER WINS!" : "PLAYER 1 WINS!";
+    } else {
+      winnerMessage.textContent = this.enemyIsAI ? "AI WINS!" : "PLAYER 2 WINS!";
+    }
     winnerMessage.style.color = winner === "player" ? "#33ff00" : "#ff3b3b";
     winnerMessage.style.borderColor = winnerMessage.style.color;
     winnerMessage.style.display = "block";
     document.getElementById("restartButton").style.display = "block";
+    const modeButton = document.getElementById("opponentModeButton");
+    modeButton.style.top = "calc(50% + 144px)";
+    modeButton.style.display = "block";
   }
 
   //Helper function. Remove every trail and return both objects to their starting positions
@@ -551,6 +574,46 @@ class Game {
     }
   }
 
+  //Place one camera behind a bike using that bike's current direction
+  updateChaseCamera(camera, object, direction) {
+    switch (direction) {
+      case 1:
+        camera.position = vec3.fromValues(
+          object.model.position[0] + 0.25,
+          object.model.position[1] - 0.2,
+          object.model.position[2] + 0.5
+        );
+        camera.front = vec3.fromValues(0, 1, 0);
+        break;
+      case 2:
+        camera.position = vec3.fromValues(
+          object.model.position[0] + 0.7,
+          object.model.position[1] + 0.25,
+          object.model.position[2] + 0.5
+        );
+        camera.front = vec3.fromValues(-1, 0, 0);
+        break;
+      case 3:
+        camera.position = vec3.fromValues(
+          object.model.position[0] + 0.25,
+          object.model.position[1] + 0.7,
+          object.model.position[2] + 0.5
+        );
+        camera.front = vec3.fromValues(0, -1, 0);
+        break;
+      case 4:
+        camera.position = vec3.fromValues(
+          object.model.position[0] - 0.2,
+          object.model.position[1] + 0.25,
+          object.model.position[2] + 0.5
+        );
+        camera.front = vec3.fromValues(1, 0, 0);
+        break;
+    }
+
+    camera.up = vec3.fromValues(0, 0, 1);
+  }
+
   //Check the entire path ahead of the enemy for a wall or trail
   isEnemyDirectionBlocked(direction) {
     const directionData = this.getDirectionData(direction);
@@ -585,6 +648,17 @@ class Game {
 
   //Turn the enemy and finish its old trail section at the corner
   setEnemyDirection(direction) {
+    //Player 2 cannot make an immediate 180-degree turn
+    const oppositeDirection =
+      (this.enemyDir === 1 && direction === 3) ||
+      (this.enemyDir === 3 && direction === 1) ||
+      (this.enemyDir === 2 && direction === 4) ||
+      (this.enemyDir === 4 && direction === 2);
+
+    if (oppositeDirection) {
+      return;
+    }
+
     if (direction === this.enemyDir) {
       return;
     }
@@ -599,6 +673,15 @@ class Game {
     this.enemyBike.rotate('x', -1.5708);
     this.enemyBike.rotate('z', 3.1416);
     this.enemyBike.rotate('y', directionData.angle);
+  }
+
+  //Move the red bike forward in its selected direction
+  moveEnemyForward(deltaTime) {
+    const directionData = this.getDirectionData(this.enemyDir);
+    const movement = vec3.create();
+    vec3.scale(movement, directionData.movement, this.currentSpeed * deltaTime);
+    this.enemy.translate(movement);
+    this.enemyBike.translate(movement);
   }
 
   //Move forward and make a safe random 90-degree turn when something is ahead
@@ -621,11 +704,7 @@ class Game {
       }
     }
 
-    const directionData = this.getDirectionData(this.enemyDir);
-    const movement = vec3.create();
-    vec3.scale(movement, directionData.movement, this.currentSpeed * deltaTime);
-    this.enemy.translate(movement);
-    this.enemyBike.translate(movement);
+    this.moveEnemyForward(deltaTime);
   }
 
 
@@ -743,9 +822,20 @@ class Game {
     this.showTopDownCamera();
 
     const startButton = document.getElementById("startButton");
+    const modeButton = document.getElementById("opponentModeButton");
     startButton.style.display = "block";
+    modeButton.style.top = "calc(50% + 78px)";
+    modeButton.style.display = "block";
+    this.updateOpponentModeButton();
+
+    modeButton.addEventListener("click", () => {
+      this.enemyIsAI = !this.enemyIsAI;
+      this.updateOpponentModeButton();
+    });
+
     startButton.addEventListener("click", () => {
       startButton.style.display = "none";
+      modeButton.style.display = "none";
       this.startCountdown();
     });
 
@@ -845,6 +935,47 @@ class Game {
         }
       }
 
+      //Player 2 uses  arrow-key directions in the top-down camera
+      if (!this.enemyIsAI && this.camMode == 1) {
+        switch (key) {
+          case "arrowup":
+            e.preventDefault();
+            this.setEnemyDirection(1);
+            break;
+          case "arrowleft":
+            e.preventDefault();
+            this.setEnemyDirection(2);
+            break;
+          case "arrowdown":
+            e.preventDefault();
+            this.setEnemyDirection(3);
+            break;
+          case "arrowright":
+            e.preventDefault();
+            this.setEnemyDirection(4);
+            break;
+        }
+      } else if (!this.enemyIsAI && this.camMode == -1) {
+        //In each bike-following view, Left and Right turn relative to Player 2
+        let newEnemyDirection = this.enemyDir;
+
+        if (key === "arrowleft") {
+          e.preventDefault();
+          newEnemyDirection += 1;
+          if (newEnemyDirection > 4) {
+            newEnemyDirection = 1;
+          }
+          this.setEnemyDirection(newEnemyDirection);
+        } else if (key === "arrowright") {
+          e.preventDefault();
+          newEnemyDirection -= 1;
+          if (newEnemyDirection < 1) {
+            newEnemyDirection = 4;
+          }
+          this.setEnemyDirection(newEnemyDirection);
+        }
+      }
+
       if (e.key === " " && !e.repeat) {
         e.preventDefault();
         this.camMode *= -1;
@@ -912,53 +1043,41 @@ onUpdate(deltaTime) {
     case 1:
       player.translate(vec3.fromValues(0.0, this.currentSpeed * deltaTime, 0.0));
       playerBike.translate(vec3.fromValues(0.0, this.currentSpeed * deltaTime, 0.0));
-
-      if (this.camMode == -1) {
-        this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.25,player.model.position[1] - 0.2,player.model.position[2] + 0.5);
-        this.state.camera.front = vec3.fromValues(0, 1, 0);
-        this.state.camera.up = vec3.fromValues(0, 0, 1);
-      }
       break;
 
     case 2:
       player.translate(vec3.fromValues(-this.currentSpeed * deltaTime, 0.0, 0.0));
       playerBike.translate(vec3.fromValues(-this.currentSpeed * deltaTime, 0.0, 0.0));
-
-      if (this.camMode == -1) {
-        this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.7, player.model.position[1] + 0.25,player.model.position[2] + 0.5);
-        this.state.camera.front = vec3.fromValues(-1, 0, 0);
-        this.state.camera.up = vec3.fromValues(0, 0, 1);
-      }
       break;
 
     case 3:
       player.translate(vec3.fromValues(0.0, -this.currentSpeed * deltaTime, 0.0));
       playerBike.translate(vec3.fromValues(0.0, -this.currentSpeed * deltaTime, 0.0));
-
-      if (this.camMode == -1) {
-        this.state.camera.position = vec3.fromValues(player.model.position[0] + 0.25,player.model.position[1] + 0.7,player.model.position[2] + 0.5);
-        this.state.camera.front = vec3.fromValues(0, -1, 0);
-        this.state.camera.up = vec3.fromValues(0, 0, 1);
-      }
       break;
 
     case 4:
       player.translate(vec3.fromValues(this.currentSpeed * deltaTime, 0.0, 0.0));
       playerBike.translate(vec3.fromValues(this.currentSpeed * deltaTime, 0.0, 0.0));
-
-      if (this.camMode == -1) {
-        this.state.camera.position = vec3.fromValues(player.model.position[0] - 0.2,player.model.position[1] + 0.25,player.model.position[2] + 0.5);
-        this.state.camera.front = vec3.fromValues(1, 0, 0);
-        this.state.camera.up = vec3.fromValues(0, 0, 1);
-      }
       break;
 
     default:
       break;
   }
 
-  //Move the enemy and turn before it reaches a wall or trail
-  this.updateEnemy(deltaTime);
+  //The red bike is either controlled by the AI or by Player 2
+  if (this.enemyIsAI) {
+    this.updateEnemy(deltaTime);
+  } else {
+    this.moveEnemyForward(deltaTime);
+  }
+
+  //The second camera view follows both bikes when two-player mode is selected
+  if (this.camMode == -1) {
+    this.updateChaseCamera(this.state.camera, player, this.dir);
+    if (!this.enemyIsAI) {
+      this.updateChaseCamera(this.secondCamera, this.enemy, this.enemyDir);
+    }
+  }
 
   //Extend the player and enemy's single trail meshes as they move
   this.updateTrail(player, this.playerTrail, this.playerTrailPosition);
