@@ -54,6 +54,52 @@
             pointer-events: none;
             user-select: none;
         }
+
+        #countdown {
+            position: fixed;
+            top: 50%;
+            left: calc(50% + 20px);
+            transform: translate(-50%, -50%);
+            z-index: 16;
+            display: none;
+            color: white;
+            background: transparent;
+            font: bold 96px Arial, sans-serif;
+            text-align: center;
+            text-shadow: 0 0 12px black;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        #startButton,
+        #restartButton {
+            position: fixed;
+            left: calc(50% + 20px);
+            z-index: 16;
+            display: none;
+            padding: 12px 28px;
+            color: white;
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid white;
+            border-radius: 6px;
+            font: bold 24px Arial, sans-serif;
+            cursor: pointer;
+        }
+
+        #startButton {
+            top: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        #restartButton {
+            top: calc(50% + 78px);
+            transform: translateX(-50%);
+        }
+
+        #startButton:hover,
+        #restartButton:hover {
+            background: rgba(70, 70, 70, 0.9);
+        }
     </style>
 </head>
 
@@ -88,7 +134,10 @@
         <span id="playerScoreSide"><span id="playerScore">0</span></span>
     </div>
 
+    <button id="startButton" type="button">START</button>
+    <div id="countdown" aria-live="assertive"></div>
     <div id="winnerMessage" role="status" aria-live="assertive"></div>
+    <button id="restartButton" type="button">RESTART</button>
 
 
 

@@ -9,6 +9,8 @@ class Game {
     this.enemyScore = 0;
     this.winScore = 5;
     this.gameOver = false;
+    this.roundActive = false;
+    this.countdownTimer = null;
 
     //Store simple collision boxes for the player and enemy trails
     this.trailSegments = [];
@@ -414,21 +416,69 @@ class Game {
     document.getElementById("enemyScore").textContent = this.enemyScore;
   }
 
-  //Freeze the match on the final arena and show the winner
-  endGame(winner) {
-    this.gameOver = true;
-
-    //Always show the whole arena when the match ends
+  //Use the full-arena camera while the game is paused
+  showTopDownCamera() {
     this.camMode = 1;
     this.state.camera.position = vec3.fromValues(0, 0, 6);
     this.state.camera.front = vec3.fromValues(0, 0, -1);
     this.state.camera.up = vec3.fromValues(0, 1, 0);
+  }
+
+  //Pause movement and display 3, 2, 1 before a round begins
+  startCountdown() {
+    this.roundActive = false;
+    this.showTopDownCamera();
+    clearInterval(this.countdownTimer);
+
+    const countdown = document.getElementById("countdown");
+    let number = 3;
+    countdown.textContent = number;
+    countdown.style.display = "block";
+
+    this.countdownTimer = setInterval(() => {
+      number -= 1;
+
+      if (number > 0) {
+        countdown.textContent = number;
+        return;
+      }
+
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+      countdown.style.display = "none";
+      this.roundActive = true;
+    }, 1000);
+  }
+
+  //Clear the match and begin again from the starting positions
+  restartMatch() {
+    this.playerScore = 0;
+    this.enemyScore = 0;
+    this.gameOver = false;
+    document.getElementById("winnerMessage").style.display = "none";
+    document.getElementById("restartButton").style.display = "none";
+    this.updateScoreCounter();
+    this.resetArena();
+    this.startCountdown();
+  }
+
+  //Freeze the match on the final arena and show the winner
+  endGame(winner) {
+    this.gameOver = true;
+    this.roundActive = false;
+    clearInterval(this.countdownTimer);
+    this.countdownTimer = null;
+    document.getElementById("countdown").style.display = "none";
+
+    //Always show the whole arena when the match ends
+    this.showTopDownCamera();
 
     const winnerMessage = document.getElementById("winnerMessage");
     winnerMessage.textContent = winner === "player" ? "PLAYER WINS!" : "AI WINS!";
     winnerMessage.style.color = winner === "player" ? "#33ff00" : "#ff3b3b";
     winnerMessage.style.borderColor = winnerMessage.style.color;
     winnerMessage.style.display = "block";
+    document.getElementById("restartButton").style.display = "block";
   }
 
   //Helper function. Remove every trail and return both objects to their starting positions
@@ -673,6 +723,20 @@ class Game {
     this.resetTrailMesh(this.enemyTrail, enemyCenter, this.getObjectDirection(this.enemy));
     this.updateScoreCounter();
     document.getElementById("winnerMessage").style.display = "none";
+    document.getElementById("restartButton").style.display = "none";
+    document.getElementById("countdown").style.display = "none";
+    this.showTopDownCamera();
+
+    const startButton = document.getElementById("startButton");
+    startButton.style.display = "block";
+    startButton.addEventListener("click", () => {
+      startButton.style.display = "none";
+      this.startCountdown();
+    });
+
+    document.getElementById("restartButton").addEventListener("click", () => {
+      this.restartMatch();
+    });
 
   
     // console.log("On start");
@@ -697,7 +761,7 @@ class Game {
 
     //WASD Movement (classic)
     document.addEventListener("keydown", (e) => {
-      if (this.gameOver) {
+      if (this.gameOver || !this.roundActive) {
         return;
       }
 
@@ -813,7 +877,7 @@ class Game {
 
   // Runs once every frame non stop after the scene loads
 onUpdate(deltaTime) {
-  if (this.gameOver) {
+  if (this.gameOver || !this.roundActive) {
     return;
   }
 
@@ -911,6 +975,7 @@ onUpdate(deltaTime) {
     }
 
     this.resetArena();
+    this.startCountdown();
     return;
   }
 
