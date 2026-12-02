@@ -181,9 +181,13 @@ async function main() {
           vec3 N = normalize(oNormal);
           vec3 totalColour = vec3(0.0);
 
-          //Add the contribution from every active light
-          for (int i = 0; i < numLights; i++) {
-              totalColour += calculateColor(pointLights[i], N);
+          if (samplerExists == 2) {
+            totalColour = vec3(diffuseVal);
+          } else {
+            //Add the contribution from every active light
+            for (int i = 0; i < numLights; i++) {
+                totalColour += calculateColor(pointLights[i], N);
+            }
           }
           
           fragColor = vec4(totalColour, alphaVal);
@@ -420,6 +424,14 @@ function drawScene(gl, deltaTime, state) {
 
         //check for diffuse texture and apply it
         
+        if (object.material.shaderType === 1) {
+          state.samplerExists = 2; 
+          gl.uniform1i(object.programInfo.uniformLocations.samplerExists, state.samplerExists);
+        } else {
+          gl.activeTexture(gl.TEXTURE0);
+          state.samplerExists = 0;
+          gl.uniform1i(object.programInfo.uniformLocations.samplerExists, state.samplerExists);
+        }
 
         if (object.material.shaderType === 2) {
           state.samplerExists = 1; 
