@@ -676,6 +676,21 @@ class Game {
     mat4.identity(this.enemyBike.model.rotation);
     this.enemyBike.rotate('x', -1.5708);
     this.enemyBike.rotate('z', 3.1416);
+    this.playerScoreObjs = []; 
+    //push objs into score
+    this.playerScoreObjs.push(getObject(this.state, "playerscore1")); 
+    this.playerScoreObjs.push(getObject(this.state, "playerscore2")); 
+    this.playerScoreObjs.push(getObject(this.state, "playerscore3")); 
+    this.playerScoreObjs.push(getObject(this.state, "playerscore4")); 
+    this.playerScoreObjs.push(getObject(this.state, "playerscore5")); 
+
+    this.enemyScoreObjs = []; 
+    //push objs into score
+    this.enemyScoreObjs.push(getObject(this.state, "enemyscore1"));
+    this.enemyScoreObjs.push(getObject(this.state, "enemyscore2"));
+    this.enemyScoreObjs.push(getObject(this.state, "enemyscore3"));
+    this.enemyScoreObjs.push(getObject(this.state, "enemyscore4"));
+    this.enemyScoreObjs.push(getObject(this.state, "enemyscore5"));
 
     //Align both visible bike meshes with the objects that create their trails
     this.alignBikeWithRider(this.playerBike, this.player);
@@ -957,8 +972,10 @@ onUpdate(deltaTime) {
 
   if (playerCrashed || enemyCrashed) {
     if (playerCrashed && !enemyCrashed) {
+      this.enemyScoreObjs[this.enemyScore].translate(vec3.fromValues(0, 0, 4)); 
       this.enemyScore += 1;
     } else if (enemyCrashed && !playerCrashed) {
+      this.playerScoreObjs[this.playerScore].translate(vec3.fromValues(0, 0, 4));
       this.playerScore += 1;
     }
 
