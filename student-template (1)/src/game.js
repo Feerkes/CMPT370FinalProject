@@ -7,6 +7,8 @@ class Game {
     this.camMode = 1;
     this.playerScore = 0;
     this.enemyScore = 0;
+    this.winScore = 5;
+    this.gameOver = false;
 
     //Store simple collision boxes for the player and enemy trails
     this.trailSegments = [];
@@ -100,11 +102,28 @@ class Game {
     };
   }
 
+  //Return the centre of the small collision box at the front of an object
+  getHeadCenter(object) {
+    const bounds = this.getHeadBounds(object);
+    return vec3.fromValues(
+      (bounds.minX + bounds.maxX) / 2,
+      (bounds.minY + bounds.maxY) / 2,
+      0
+    );
+  }
+
   //Return the centre of an object in world coordinates
   getObjectCenter(object) {
     const center = vec3.create();
     vec3.add(center, object.model.position, object.centroid);
     return center;
+  }
+
+  //Centre a visible bike model over its invisible movement/collision object
+  alignBikeWithRider(bike, rider) {
+    const riderCenter = this.getObjectCenter(rider);
+    bike.model.position[0] = riderCenter[0] - bike.centroid[0];
+    bike.model.position[1] = riderCenter[1] - bike.centroid[1];
   }
 
   //Return the direction that an object is facing
@@ -136,6 +155,42 @@ class Game {
       firstBounds.maxX > secondBounds.minX &&
       firstBounds.minY < secondBounds.maxY &&
       firstBounds.maxY > secondBounds.minY;
+  }
+
+  //Return true when a movement line crosses a collision box
+  segmentIntersectsBounds(start, end, bounds) {
+    const movement = [end[0] - start[0], end[1] - start[1]];
+    const minimum = [bounds.minX, bounds.minY];
+    const maximum = [bounds.maxX, bounds.maxY];
+    let firstTime = 0;
+    let lastTime = 1;
+
+    for (let axis = 0; axis < 2; axis++) {
+      if (Math.abs(movement[axis]) < 0.000001) {
+        if (start[axis] < minimum[axis] || start[axis] > maximum[axis]) {
+          return false;
+        }
+        continue;
+      }
+
+      let enterTime = (minimum[axis] - start[axis]) / movement[axis];
+      let exitTime = (maximum[axis] - start[axis]) / movement[axis];
+
+      if (enterTime > exitTime) {
+        const swap = enterTime;
+        enterTime = exitTime;
+        exitTime = swap;
+      }
+
+      firstTime = Math.max(firstTime, enterTime);
+      lastTime = Math.min(lastTime, exitTime);
+
+      if (firstTime > lastTime) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
 
@@ -316,22 +371,40 @@ class Game {
   }
 
   //Check whether an object has hit its own trail or the other object's trail
-  isCollidingWithTrail(object) {
+  isCollidingWithTrail(object, previousHeadCenter) {
     //Only the smaller front collider can crash into a trail
     const objectBounds = this.getHeadBounds(object);
+    const currentHeadCenter = this.getHeadCenter(object);
+    const halfHeadSize = 0.05;
 
     return this.trailSegments.some((segment) => {
       const colliding = this.boundsOverlap(objectBounds, segment);
+      let crossedWhileMoving = false;
+
+      //Expand the trail by the head collider's radius and check the whole path
+      //travelled this frame. This prevents a fast object from skipping over it.
+      if (previousHeadCenter) {
+        crossedWhileMoving = this.segmentIntersectsBounds(
+          previousHeadCenter,
+          currentHeadCenter,
+          {
+            minX: segment.minX - halfHeadSize,
+            maxX: segment.maxX + halfHeadSize,
+            minY: segment.minY - halfHeadSize,
+            maxY: segment.maxY + halfHeadSize
+          }
+        );
+      }
 
       //Do not let a newly created segment collide with the object that created it to prevent the player or AI from immediately losing as soon as the game starts or when putting down their trail.
       if (segment.owner === object && segment.ignoreOwner) {
-        if (!colliding) {
+        if (!colliding && !crossedWhileMoving) {
           segment.ignoreOwner = false;
         }
         return false;
       }
 
-      return colliding;
+      return colliding || crossedWhileMoving;
     });
   }
 
@@ -339,6 +412,23 @@ class Game {
   updateScoreCounter() {
     document.getElementById("playerScore").textContent = this.playerScore;
     document.getElementById("enemyScore").textContent = this.enemyScore;
+  }
+
+  //Freeze the match on the final arena and show the winner
+  endGame(winner) {
+    this.gameOver = true;
+
+    //Always show the whole arena when the match ends
+    this.camMode = 1;
+    this.state.camera.position = vec3.fromValues(0, 0, 6);
+    this.state.camera.front = vec3.fromValues(0, 0, -1);
+    this.state.camera.up = vec3.fromValues(0, 1, 0);
+
+    const winnerMessage = document.getElementById("winnerMessage");
+    winnerMessage.textContent = winner === "player" ? "PLAYER WINS!" : "AI WINS!";
+    winnerMessage.style.color = winner === "player" ? "#33ff00" : "#ff3b3b";
+    winnerMessage.style.borderColor = winnerMessage.style.color;
+    winnerMessage.style.display = "block";
   }
 
   //Helper function. Remove every trail and return both objects to their starting positions
@@ -349,6 +439,8 @@ class Game {
     mat4.copy(this.playerBike.model.rotation, this.playerBikeStartRotation); 
     vec3.copy(this.enemy.model.position, this.enemyStartPosition);
     mat4.copy(this.enemy.model.rotation, this.enemyStartRotation);
+    vec3.copy(this.enemyBike.model.position, this.enemyBikeStartPosition);
+    mat4.copy(this.enemyBike.model.rotation, this.enemyBikeStartRotation);
 
     const playerCenter = this.getObjectCenter(this.player);
     const enemyCenter = this.getObjectCenter(this.enemy);
@@ -376,8 +468,10 @@ class Game {
       return;
     }
 
+    const isTurning = direction !== this.dir;
+
     //Finish the old trail section before turning
-    if (direction !== this.dir) {
+    if (isTurning) {
       this.finishTrailAtTurn(this.player, this.playerTrail, this.playerTrailPosition);
     }
 
@@ -388,7 +482,7 @@ class Game {
     this.playerBike.rotate('x', -1.5708); 
     this.playerBike.rotate('z', 3.1416);
     this.playerBike.rotate('y', angle);
-    
+
   }
 
   //ENEMY AI SECTION -----------------------------------------------------
@@ -407,18 +501,21 @@ class Game {
     }
   }
 
-  //Check a small square ahead of the enemy for a wall or trail
+  //Check the entire path ahead of the enemy for a wall or trail
   isEnemyDirectionBlocked(direction) {
     const directionData = this.getDirectionData(direction);
     const enemyCenter = this.getObjectCenter(this.enemy);
     const checkX = enemyCenter[0] + directionData.movement[0] * this.enemyLookAhead;
     const checkY = enemyCenter[1] + directionData.movement[1] * this.enemyLookAhead;
     const halfSize = 0.05;
+    const startOffset = halfSize + this.trailHalfWidth + 0.02;
+    const startX = enemyCenter[0] + directionData.movement[0] * startOffset;
+    const startY = enemyCenter[1] + directionData.movement[1] * startOffset;
     const checkBounds = {
-      minX: checkX - halfSize,
-      maxX: checkX + halfSize,
-      minY: checkY - halfSize,
-      maxY: checkY + halfSize
+      minX: Math.min(startX, checkX) - halfSize,
+      maxX: Math.max(startX, checkX) + halfSize,
+      minY: Math.min(startY, checkY) - halfSize,
+      maxY: Math.max(startY, checkY) + halfSize
     };
 
     const wallBlocked = this.walls.some((wall) =>
@@ -448,6 +545,10 @@ class Game {
     const directionData = this.getDirectionData(direction);
     mat4.identity(this.enemy.model.rotation);
     this.enemy.rotate('z', directionData.angle);
+    mat4.identity(this.enemyBike.model.rotation);
+    this.enemyBike.rotate('x', -1.5708);
+    this.enemyBike.rotate('z', 3.1416);
+    this.enemyBike.rotate('y', directionData.angle);
   }
 
   //Move forward and make a safe random 90-degree turn when something is ahead
@@ -474,91 +575,7 @@ class Game {
     const movement = vec3.create();
     vec3.scale(movement, directionData.movement, this.currentSpeed * deltaTime);
     this.enemy.translate(movement);
-  }
-
-  //ENEMY AI SECTION -----------------------------------------------------
-
-  //Return the movement vector and rotation for one of the four directions
-  getDirectionData(direction) {
-    switch (direction) {
-      case 1:
-        return {movement: vec3.fromValues(0, 1, 0), angle: 0};
-      case 2:
-        return {movement: vec3.fromValues(-1, 0, 0), angle: 1.5708};
-      case 3:
-        return {movement: vec3.fromValues(0, -1, 0), angle: 3.1416};
-      case 4:
-        return {movement: vec3.fromValues(1, 0, 0), angle: -1.5708};
-    }
-  }
-
-  //Check a small square ahead of the enemy for a wall or trail
-  isEnemyDirectionBlocked(direction) {
-    const directionData = this.getDirectionData(direction);
-    const enemyCenter = this.getObjectCenter(this.enemy);
-    const checkX = enemyCenter[0] + directionData.movement[0] * this.enemyLookAhead;
-    const checkY = enemyCenter[1] + directionData.movement[1] * this.enemyLookAhead;
-    const halfSize = 0.05;
-    const checkBounds = {
-      minX: checkX - halfSize,
-      maxX: checkX + halfSize,
-      minY: checkY - halfSize,
-      maxY: checkY + halfSize
-    };
-
-    const wallBlocked = this.walls.some((wall) =>
-      this.boundsOverlap(checkBounds, this.getBounds(wall))
-    );
-
-    const trailBlocked = this.trailSegments.some((segment) => {
-      //Ignore the newest part of the enemy's own trail while it is still nearby
-      if (segment.owner === this.enemy && segment.ignoreOwner) {
-        return false;
-      }
-      return this.boundsOverlap(checkBounds, segment);
-    });
-
-    return wallBlocked || trailBlocked;
-  }
-
-  //Turn the enemy and finish its old trail section at the corner
-  setEnemyDirection(direction) {
-    if (direction === this.enemyDir) {
-      return;
-    }
-
-    this.finishTrailAtTurn(this.enemy, this.enemyTrail, this.enemyTrailPosition);
-    this.enemyDir = direction;
-
-    const directionData = this.getDirectionData(direction);
-    mat4.identity(this.enemy.model.rotation);
-    this.enemy.rotate('z', directionData.angle);
-  }
-
-  //Move forward and make a safe random 90-degree turn when something is ahead
-  updateEnemy(deltaTime) {
-    if (this.isEnemyDirectionBlocked(this.enemyDir)) {
-      const leftDirection = this.enemyDir === 4 ? 1 : this.enemyDir + 1;
-      const rightDirection = this.enemyDir === 1 ? 4 : this.enemyDir - 1;
-      const safeDirections = [];
-
-      if (!this.isEnemyDirectionBlocked(leftDirection)) {
-        safeDirections.push(leftDirection);
-      }
-      if (!this.isEnemyDirectionBlocked(rightDirection)) {
-        safeDirections.push(rightDirection);
-      }
-
-      if (safeDirections.length > 0) {
-        const choice = Math.floor(Math.random() * safeDirections.length);
-        this.setEnemyDirection(safeDirections[choice]);
-      }
-    }
-
-    const directionData = this.getDirectionData(this.enemyDir);
-    const movement = vec3.create();
-    vec3.scale(movement, directionData.movement, this.currentSpeed * deltaTime);
-    this.enemy.translate(movement);
+    this.enemyBike.translate(movement);
   }
 
 
@@ -602,9 +619,17 @@ class Game {
     this.player = getObject(this.state, "Player"); //You
     this.enemy = getObject(this.state, "Enemy");  //Your Worst Enemy
     this.playerBike = getObject(this.state, "playerbike")
+    this.enemyBike = getObject(this.state, "playerbike-copy")
     mat4.identity(this.playerBike.model.rotation);
     this.playerBike.rotate('x', -1.5708); 
     this.playerBike.rotate('z', 3.1416);
+    mat4.identity(this.enemyBike.model.rotation);
+    this.enemyBike.rotate('x', -1.5708);
+    this.enemyBike.rotate('z', 3.1416);
+
+    //Align both visible bike meshes with the objects that create their trails
+    this.alignBikeWithRider(this.playerBike, this.player);
+    this.alignBikeWithRider(this.enemyBike, this.enemy);
 
     //THE WALLS you are contained in (Arena)
     this.walls = [
@@ -621,6 +646,8 @@ class Game {
     this.playerBikeStartRotation = mat4.clone(this.playerBike.model.rotation); 
     this.enemyStartPosition = vec3.clone(this.enemy.model.position);
     this.enemyStartRotation = mat4.clone(this.enemy.model.rotation);
+    this.enemyBikeStartPosition = vec3.clone(this.enemyBike.model.position);
+    this.enemyBikeStartRotation = mat4.clone(this.enemyBike.model.rotation);
 
     //Use green for the player's trail and red for the enemy's trail
     this.playerTrailColour = vec3.fromValues(0.2, 1.0, 0.0);
@@ -645,6 +672,7 @@ class Game {
     this.resetTrailMesh(this.playerTrail, playerCenter, this.getObjectDirection(this.player));
     this.resetTrailMesh(this.enemyTrail, enemyCenter, this.getObjectDirection(this.enemy));
     this.updateScoreCounter();
+    document.getElementById("winnerMessage").style.display = "none";
 
   
     // console.log("On start");
@@ -669,6 +697,10 @@ class Game {
 
     //WASD Movement (classic)
     document.addEventListener("keydown", (e) => {
+      if (this.gameOver) {
+        return;
+      }
+
       const key = e.key.toLowerCase();
       if (this.camMode == 1) {
         switch (key) {
@@ -781,7 +813,13 @@ class Game {
 
   // Runs once every frame non stop after the scene loads
 onUpdate(deltaTime) {
+  if (this.gameOver) {
+    return;
+  }
+
   let player = getObject(this.state, "Player");
+  const previousPlayerHeadCenter = this.getHeadCenter(player);
+  const previousEnemyHeadCenter = this.getHeadCenter(this.enemy);
 
   //Gradually speed up both the player and enemy, up to the maximum speed
   this.currentSpeed = Math.min(
@@ -848,8 +886,10 @@ onUpdate(deltaTime) {
   this.updateTrail(this.enemy, this.enemyTrail, this.enemyTrailPosition);
 
   //Award one point to the survivor, then reset the arena
-  const playerCrashed = this.isCollidingWithWall(player) || this.isCollidingWithTrail(player);
-  const enemyCrashed = this.isCollidingWithWall(this.enemy) || this.isCollidingWithTrail(this.enemy);
+  const playerCrashed = this.isCollidingWithWall(player) ||
+    this.isCollidingWithTrail(player, previousPlayerHeadCenter);
+  const enemyCrashed = this.isCollidingWithWall(this.enemy) ||
+    this.isCollidingWithTrail(this.enemy, previousEnemyHeadCenter);
 
   if (playerCrashed || enemyCrashed) {
     if (playerCrashed && !enemyCrashed) {
@@ -859,6 +899,17 @@ onUpdate(deltaTime) {
     }
 
     this.updateScoreCounter();
+
+    if (this.playerScore >= this.winScore) {
+      this.endGame("player");
+      return;
+    }
+
+    if (this.enemyScore >= this.winScore) {
+      this.endGame("enemy");
+      return;
+    }
+
     this.resetArena();
     return;
   }

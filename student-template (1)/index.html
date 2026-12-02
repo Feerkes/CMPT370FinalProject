@@ -36,6 +36,24 @@
             margin: 0;
             color: white;
         }
+
+        #winnerMessage {
+            position: fixed;
+            top: 50%;
+            left: calc(50% + 20px);
+            transform: translate(-50%, -50%);
+            z-index: 15;
+            display: none;
+            padding: 18px 32px;
+            background: rgba(0, 0, 0, 0.72);
+            border: 2px solid white;
+            border-radius: 8px;
+            font: bold 48px Arial, sans-serif;
+            text-align: center;
+            text-shadow: 0 0 10px currentColor;
+            pointer-events: none;
+            user-select: none;
+        }
     </style>
 </head>
 
@@ -69,6 +87,8 @@
         <span id="scoreDivider">-</span>
         <span id="playerScoreSide"><span id="playerScore">0</span></span>
     </div>
+
+    <div id="winnerMessage" role="status" aria-live="assertive"></div>
 
 
 
