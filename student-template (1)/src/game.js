@@ -1128,19 +1128,19 @@ onUpdate(deltaTime) {
 
   //do transparancy fiddling with score markers
   this.playerScoreObjs.forEach(element => {
-    if ((element.material.alpha + (this.playerAlphaScale * this.playerScore) * deltaTime) > 1 
-    || (element.material.alpha + (this.playerAlphaScale * this.playerScore) * deltaTime) < 0) {
+    if ((element.material.diffuse[1] + (this.playerAlphaScale * this.playerScore) * deltaTime) > 1 
+    || (element.material.diffuse[1] + (this.playerAlphaScale * this.playerScore) * deltaTime) < 0.5) {
       this.playerAlphaScale *= -1; 
     }
-    element.material.alpha += (this.playerAlphaScale * this.playerScore) * deltaTime; 
+    element.material.diffuse[1] += (this.playerAlphaScale * this.playerScore) * deltaTime; 
   });
 
   this.enemyScoreObjs.forEach(element => {
-    if ((element.material.alpha + (this.enemyAlphaScale * this.enemyScore) * deltaTime) > 1 
-    || (element.material.alpha + (this.enemyAlphaScale * this.enemyScore) * deltaTime) < 0) {
+    if ((element.material.diffuse[0] + (this.enemyAlphaScale * this.enemyScore) * deltaTime) > 1 
+    || (element.material.diffuse[0] + (this.enemyAlphaScale * this.enemyScore) * deltaTime) < 0.5) {
       this.enemyAlphaScale *= -1; 
     }
-    element.material.alpha += (this.enemyAlphaScale * this.enemyScore) * deltaTime; 
+    element.material.diffuse[0] += (this.enemyAlphaScale * this.enemyScore) * deltaTime; 
   });
   //have the point light follow the player
   //this.playerLight = getObject(this.state, "playerLight");
