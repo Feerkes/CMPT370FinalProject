@@ -31,6 +31,8 @@ class Game {
     this.enemyDir = 1;
     this.enemyLookAhead = 0.45;
 
+    this.playerAlphaScale = 0.1; 
+    this.enemyAlphaScale = 0.1;
     //The second camera follows the red bike in two-player split-screen mode
     this.secondCamera = {
       position: vec3.fromValues(0, 0, 6),
@@ -1123,6 +1125,23 @@ onUpdate(deltaTime) {
   }
 
 
+
+  //do transparancy fiddling with score markers
+  this.playerScoreObjs.forEach(element => {
+    if ((element.material.alpha + (this.playerAlphaScale * this.playerScore) * deltaTime) > 1 
+    || (element.material.alpha + (this.playerAlphaScale * this.playerScore) * deltaTime) < 0) {
+      this.playerAlphaScale *= -1; 
+    }
+    element.material.alpha += (this.playerAlphaScale * this.playerScore) * deltaTime; 
+  });
+
+  this.enemyScoreObjs.forEach(element => {
+    if ((element.material.alpha + (this.enemyAlphaScale * this.enemyScore) * deltaTime) > 1 
+    || (element.material.alpha + (this.enemyAlphaScale * this.enemyScore) * deltaTime) < 0) {
+      this.enemyAlphaScale *= -1; 
+    }
+    element.material.alpha += (this.enemyAlphaScale * this.enemyScore) * deltaTime; 
+  });
   //have the point light follow the player
   //this.playerLight = getObject(this.state, "playerLight");
   //this.state. = vec3.fromValues(this.player.model.position.x, this.player.model.position.y, 4.0); 
